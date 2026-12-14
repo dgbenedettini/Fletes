@@ -10,6 +10,10 @@
  *     (Ejecutar como: yo / Quién tiene acceso: cualquier usuario).
  *  3) Copiá la URL de la aplicación web.
  *
+ * Actualizar el dashboard al momento (botón "Traer datos del Excel ahora"):
+ *  - Propiedad del script GITHUB_TOKEN: token de GitHub (fine-grained) con permiso
+ *    "Actions: Read and write" SOLO sobre el repositorio Dashboard.
+ *
  * Seguridad:
  *  - El dashboard usa la LLAVE (administración: crear viajes, ver recorridos).
  *  - El celular del chofer solo conoce el CÓDIGO de su viaje: con eso puede leer ese viaje
@@ -79,6 +83,8 @@ function doPost(e) {
       if (!llave || req.token !== llave) return responder({ ok: false, error: 'no autorizado' });
       if (acc === 'listar') return responder(adListar());
       if (acc === 'guardar_fletero') return responder(adGuardarFletero(req.fletero || {}));
+      if (acc === 'eliminar_fletero') return responder(adEliminarFletero(Number(req.id)));
+      if (acc === 'actualizar_dashboard') return responder(adActualizarDashboard());
       if (acc === 'crear_viaje') return responder(adCrearViaje(req.viaje || {}));
       if (acc === 'editar_viaje') return responder(adEditarViaje(req.viaje || {}));
       if (acc === 'puntos_viaje') return responder(adPuntos(Number(req.numero)));
@@ -193,8 +199,33 @@ function adGuardarFletero(f) {
   return { ok: true, id: nuevo };
 }
 
+/** Sin viajes: se borra. Con viajes: queda oculto (los viajes conservan su nombre e historial). */
+function adEliminarFletero(id) {
+  if (!leer('Fleteros').some(function (x) { return x.id === id; })) return { ok: false, error: 'fletero inexistente' };
+  const usado = leer('Viajes').some(function (v) { return v.fletero_id === id; });
+  if (usado) actualizar('Fleteros', 'id', id, { activo: 'eliminado' });
+  else borrarFilas('Fleteros', 'id', id);
+  return { ok: true, borrado: !usado };
+}
+
+/** Dispara la actualización del dashboard en GitHub (la misma de las 7, 12 y 18 h). */
+function adActualizarDashboard() {
+  const tk = PROPS.getProperty('GITHUB_TOKEN');
+  if (!tk) return { ok: false, error: 'Falta configurar GITHUB_TOKEN en el Apps Script de Fletes' };
+  const ult = Number(PROPS.getProperty('ULT_DISPARO') || 0);
+  if (Date.now() - ult < 3 * 60 * 1000) return { ok: true, yaEnCurso: true };
+  const r = UrlFetchApp.fetch('https://api.github.com/repos/dgbenedettini/Dashboard/actions/workflows/actualizar_dashboard.yml/dispatches', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + tk, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+    payload: JSON.stringify({ ref: 'main' })
+  });
+  if (r.getResponseCode() !== 204) return { ok: false, error: 'GitHub respondió ' + r.getResponseCode() };
+  PROPS.setProperty('ULT_DISPARO', String(Date.now()));
+  return { ok: true };
+}
+
 function adCrearViaje(v) {
-  const fl = leer('Fleteros').filter(function (x) { return x.id === Number(v.fletero_id); })[0];
+  const fl = leer('Fleteros').filter(function (x) { return x.id === Number(v.fletero_id) && x.activo !== 'eliminado'; })[0];
   if (!fl) return { ok: false, error: 'Elegí un fletero' };
   const paradas = (v.paradas || []).filter(function (p) { return p && (p.remito || p.estancia); });
   if (!paradas.length) return { ok: false, error: 'El viaje no tiene remitos' };
