@@ -1,0 +1,49 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Version: el workflow pasa el numero de ejecucion para que cada APK nuevo sea una actualizacion
+def nroBuild = (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer
+
+android {
+    namespace 'py.latitudsur.fletes'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'py.latitudsur.fletes'
+        minSdk 24
+        targetSdk 34
+        versionCode nroBuild
+        versionName "1.0." + nroBuild
+    }
+
+    signingConfigs {
+        // La llave de firma vive en los secretos de GitHub, nunca en el repositorio.
+        // Siempre la misma llave => el chofer puede actualizar sin desinstalar.
+        release {
+            def ks = System.getenv('FIRMA_ARCHIVO')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('FIRMA_CLAVE')
+                keyAlias System.getenv('FIRMA_ALIAS') ?: 'fletes'
+                keyPassword System.getenv('FIRMA_CLAVE')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv('FIRMA_ARCHIVO') ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}

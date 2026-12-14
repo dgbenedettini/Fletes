@@ -1,0 +1,70 @@
+name: Compilar app Fletes
+
+# Arma el APK de la app del chofer y lo publica como "Release".
+# Link fijo de descarga: https://github.com/dgbenedettini/Fletes/releases/latest/download/fletes.apk
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', 'build.gradle', 'settings.gradle', 'gradle.properties', '.github/workflows/compilar_app.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: compilar-app
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Poner la URL del servidor (variable FLETES_URL)
+        env:
+          FLETES_URL: ${{ vars.FLETES_URL }}
+        run: |
+          if [ -z "$FLETES_URL" ]; then
+            echo "::error::Falta la variable FLETES_URL (Settings > Secrets and variables > Actions > Variables)"; exit 1
+          fi
+          sed -i "s#__FLETES_URL__#${FLETES_URL}#" app/src/main/java/py/latitudsur/fletes/Config.java
+
+      - name: Preparar llave de firma
+        env:
+          FIRMA_B64: ${{ secrets.FIRMA_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$FIRMA_B64" ]; then
+            echo "$FIRMA_B64" | base64 -d > "$RUNNER_TEMP/fletes.jks"
+            echo "FIRMA_ARCHIVO=$RUNNER_TEMP/fletes.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Sin secreto FIRMA_KEYSTORE_B64: se firma con una llave temporal (las actualizaciones van a pedir desinstalar)"
+          fi
+
+      - name: Compilar
+        env:
+          FIRMA_CLAVE: ${{ secrets.FIRMA_CLAVE }}
+          FIRMA_ALIAS: fletes
+        run: gradle --no-daemon :app:assembleRelease
+
+      - name: Publicar APK
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk fletes.apk
+          ls -la fletes.apk
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-v${{ github.run_number }}
+          name: App Fletes 1.0.${{ github.run_number }}
+          body: App del chofer. Descargar fletes.apk e instalar.
+          files: fletes.apk
+          make_latest: true

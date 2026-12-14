@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Viaje · Latitud Sur Fletes</title>
+<style>
+  body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f2f4f7;color:#1d222b;}
+  .w{max-width:460px;margin:0 auto;padding:28px 20px;}
+  .lg{font-size:13px;letter-spacing:1px;color:#5e6570;text-align:center;font-weight:700;}
+  h1{font-size:24px;margin:18px 0 6px;}
+  .cod{font-size:30px;font-weight:800;letter-spacing:2px;text-align:center;background:#fff;border:1px solid #dde1e7;border-radius:14px;padding:14px;margin:14px 0;}
+  a.b{display:block;text-align:center;text-decoration:none;color:#fff;background:#2fa06f;border-radius:16px;padding:18px;font-size:20px;font-weight:700;margin:12px 0;}
+  a.s{display:block;text-align:center;color:#3b7dd8;font-size:16px;margin:16px 0;}
+  p{font-size:15px;color:#5e6570;line-height:1.45;}
+</style>
+</head>
+<body>
+<div class="w">
+  <div class="lg">LATITUD SUR · FLETES</div>
+  <h1 id="tit">Tu viaje</h1>
+  <p>Tocá el botón verde para abrir el viaje en la app. Hacelo <b>antes de salir</b>, con señal.</p>
+  <div class="cod" id="cod">—</div>
+  <a class="b" id="abrir" href="#">Abrir viaje en la app</a>
+  <p>Si el botón no abre nada, abrí la app <b>Latitud Sur Fletes</b> y escribí el código de arriba.</p>
+  <a class="s" href="../">¿No tenés la app? Instalala acá</a>
+</div>
+<script>
+  // El código viene después de "#": .../v/#0045-7KQ2 (no viaja al servidor de GitHub)
+  var c = decodeURIComponent((location.hash || '').replace(/^#/, '') || new URLSearchParams(location.search).get('c') || '')
+            .trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+  document.getElementById('cod').textContent = c || 'Sin código';
+  if (c) document.getElementById('tit').textContent = 'Viaje #' + c.split('-')[0];
+  var instalar = new URL('../', location.href).href;
+  var ab = document.getElementById('abrir');
+  if (/android/i.test(navigator.userAgent)) {
+    ab.href = 'intent://viaje/' + encodeURIComponent(c) + '#Intent;scheme=latitudsur;package=py.latitudsur.fletes;S.browser_fallback_url='
+      + encodeURIComponent(instalar) + ';end';
+  } else {
+    ab.href = 'latitudsur://viaje/' + encodeURIComponent(c);
+  }
+</script>
+</body>
+</html>
