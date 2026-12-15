@@ -304,7 +304,9 @@ function leer(nombre) {
   return h.getRange(2, 1, n, cols.length).getValues().map(function (fila) {
     const o = {};
     cols.forEach(function (c, i) {
-      const val = fila[i];
+      let val = fila[i];
+      // La planilla a veces convierte "15/12/2026" en fecha: se vuelve a texto
+      if (val instanceof Date) val = Utilities.formatDate(val, TZ, c === 'fecha' ? 'dd/MM/yyyy' : 'yyyy-MM-dd HH:mm:ss');
       o[c] = NUMERICOS.indexOf(c) >= 0 ? (val === '' || val === null ? '' : Number(val)) : String(val);
     });
     return o;
@@ -313,10 +315,14 @@ function leer(nombre) {
 
 function agregar(nombre, obj) {
   const cols = HOJAS[nombre];
-  hoja(nombre).appendRow(cols.map(function (c) {
+  const h = hoja(nombre);
+  const fila = h.getLastRow() + 1;
+  const rango = h.getRange(fila, 1, 1, cols.length);
+  rango.setNumberFormat('@'); // texto: que la planilla no convierta fechas ni remitos
+  rango.setValues([cols.map(function (c) {
     const v = obj[c];
     return v === undefined || v === null ? '' : String(v);
-  }));
+  })]);
 }
 
 function actualizar(nombre, clave, valor, cambios) {
