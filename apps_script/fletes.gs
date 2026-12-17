@@ -28,9 +28,10 @@ const HOJAS = {
            'notas', 'creado_por', 'creado', 'inicio', 'fin', 'km_app', 'ult_contacto'],
   Paradas: ['numero', 'orden', 'remito', 'cliente', 'estancia', 'litros'],
   Eventos: ['numero', 'id_local', 'tipo', 'parada', 't', 'lat', 'lon', 'km', 'recibido'],
-  Puntos: ['numero', 'desde', 'hasta', 'n', 'datos']
+  Puntos: ['numero', 'desde', 'hasta', 'n', 'datos'],
+  Descuentos: ['numero', 'id', 'desde', 'hasta', 'km_tramo', 'km_directo', 'km_desc', 'motivo', 'creado']
 };
-const NUMERICOS = ['id', 'capacidad', 'numero', 'fletero_id', 'tarifa', 'litros', 'km_cobrados', 'inicio', 'fin',
+const NUMERICOS = ['km_tramo', 'km_directo', 'km_desc', 'id', 'capacidad', 'numero', 'fletero_id', 'tarifa', 'litros', 'km_cobrados', 'inicio', 'fin',
                    'km_app', 'orden', 'id_local', 'parada', 't', 'lat', 'lon', 'km', 'desde', 'hasta', 'n'];
 
 // ─────────────────────────── Instalación ───────────────────────────
@@ -88,6 +89,8 @@ function doPost(e) {
       if (acc === 'crear_viaje') return responder(adCrearViaje(req.viaje || {}));
       if (acc === 'editar_viaje') return responder(adEditarViaje(req.viaje || {}));
       if (acc === 'puntos_viaje') return responder(adPuntos(Number(req.numero)));
+      if (acc === 'guardar_descuento') return responder(adGuardarDescuento(req.descuento || {}));
+      if (acc === 'borrar_descuento') return responder(adBorrarDescuento(Number(req.numero), Number(req.id)));
       return responder({ ok: false, error: 'acción desconocida' });
     } finally {
       lock.releaseLock();
@@ -166,7 +169,7 @@ function chPuntos(req) {
 // ─────────────────────────── Dashboard ───────────────────────────
 
 function adListar() {
-  const paradas = leer('Paradas'), eventos = leer('Eventos');
+  const paradas = leer('Paradas'), eventos = leer('Eventos'), descuentos = leer('Descuentos');
   const puntosN = {};
   leer('Puntos').forEach(function (p) { puntosN[p.numero] = (puntosN[p.numero] || 0) + (p.n || 0); });
   const viajes = leer('Viajes').map(function (v) {
@@ -175,6 +178,8 @@ function adListar() {
     v.eventos = eventos.filter(function (e) { return e.numero === v.numero; })
       .sort(function (a, b) { return a.id_local - b.id_local; });
     v.puntos = puntosN[v.numero] || 0;
+    v.descuentos = descuentos.filter(function (d) { return d.numero === v.numero; })
+      .sort(function (a, b) { return a.desde - b.desde; });
     return v;
   });
   return { ok: true, fleteros: leer('Fleteros'), viajes: viajes };
@@ -276,6 +281,29 @@ function adEditarViaje(v) {
   return { ok: true };
 }
 
+/** Desvío a descontar: tramo del recorrido (ids de puntos desde..hasta) y km a restar. */
+function adGuardarDescuento(d) {
+  const numero = Number(d.numero);
+  if (!leer('Viajes').some(function (v) { return v.numero === numero; })) return { ok: false, error: 'viaje inexistente' };
+  const kmDesc = num(d.km_desc);
+  if (!(kmDesc > 0)) return { ok: false, error: 'Los km a descontar tienen que ser mayores a cero' };
+  const id = leer('Descuentos').reduce(function (m, x) { return Math.max(m, x.id || 0); }, 0) + 1;
+  agregar('Descuentos', { numero: numero, id: id, desde: Number(d.desde) || 0, hasta: Number(d.hasta) || 0,
+    km_tramo: num(d.km_tramo), km_directo: num(d.km_directo), km_desc: kmDesc, motivo: texto(d.motivo, 200), creado: ahora() });
+  return { ok: true, id: id };
+}
+
+function adBorrarDescuento(numero, id) {
+  const h = hoja('Descuentos'), cols = HOJAS.Descuentos;
+  const n = h.getLastRow() - 1;
+  if (n <= 0) return { ok: false, error: 'descuento inexistente' };
+  const filas = h.getRange(2, 1, n, cols.length).getValues();
+  for (let i = n - 1; i >= 0; i--) {
+    if (Number(filas[i][0]) === numero && Number(filas[i][1]) === id) { h.deleteRow(i + 2); return { ok: true }; }
+  }
+  return { ok: false, error: 'descuento inexistente' };
+}
+
 /** Recorrido completo de un viaje: [[id, t, lat, lon, precision, km/h], ...] */
 function adPuntos(numero) {
   const filas = leer('Puntos').filter(function (p) { return p.numero === numero; })
@@ -294,7 +322,15 @@ function planilla() {
 }
 
 function hoja(nombre) {
-  return planilla().getSheetByName(nombre);
+  const ss = planilla();
+  let h = ss.getSheetByName(nombre);
+  if (!h) { // hoja nueva de una version posterior: se crea sola
+    h = ss.insertSheet(nombre);
+    h.getRange(1, 1, 1, HOJAS[nombre].length).setValues([HOJAS[nombre]]).setFontWeight('bold');
+    h.setFrozenRows(1);
+    h.getRange('A:Z').setNumberFormat('@');
+  }
+  return h;
 }
 
 function leer(nombre) {
