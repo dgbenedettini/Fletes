@@ -87,13 +87,6 @@ public class TrackingService extends Service implements LocationListener {
         @Override
         public void run() {
             long ahora = System.currentTimeMillis();
-            // Si el chofer se olvida de finalizar, se corta solo
-            if (st.enCurso() && st.inicio() > 0 && ahora - st.inicio() > Config.VIAJE_MAX_MS) {
-                db.agregarEvento(st.codigo(), "fin_auto", 0, ahora, st.hayUltimo() ? st.ultLat() : null,
-                        st.hayUltimo() ? st.ultLon() : null, st.km());
-                st.finalizar(ahora);
-                apagarGps();
-            }
             subir();
             actualizarAviso();
             // Viaje terminado: se apaga cuando no queda nada por subir (o despues de 3 dias)
@@ -138,7 +131,8 @@ public class TrackingService extends Service implements LocationListener {
             wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "fletes:gps");
             wl.setReferenceCounted(false);
         }
-        wl.acquire(Config.VIAJE_MAX_MS + 3600_000L);
+        // Sin vencimiento: hay viajes de varios dias. Se libera en apagarGps(), cuando el chofer finaliza.
+        wl.acquire();
     }
 
     private void apagarGps() {

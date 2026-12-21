@@ -11,7 +11,9 @@ se descarga en cascos o lotes, por eso se graba el recorrido real con el GPS del
 ## Partes
 - `app/` — app Android en Java, **sin librerías externas**. Servicio en primer plano con GPS (graba con pantalla
   bloqueada u otras apps), guarda todo en SQLite y sube cuando hay señal (más del 90% de los viajes es sin señal).
-  Botones: Iniciar viaje, Descargué en… (por parada, también fuera de orden), Finalizar. Corta sola a las 24 h.
+  Botones: Iniciar viaje, Descargué en… (por parada, también fuera de orden), Finalizar. **No corta sola**: graba hasta que el chofer
+  toca Finalizar (hay fletes de más de 24 h; el corte automático se sacó en diciembre 2026). El servidor y el dashboard siguen
+  entendiendo `fin_auto` por viajes viejos o celulares con la versión anterior.
   Si la cierran normal sigue grabando; si el celular se reinicia, avisa para tocar y seguir.
 - `.github/workflows/compilar_app.yml` — arma `fletes.apk` y lo publica en Releases
   (link fijo: https://github.com/dgbenedettini/Fletes/releases/latest/download/fletes.apk).
