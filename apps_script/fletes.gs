@@ -25,7 +25,7 @@ const TZ = 'America/Asuncion';
 const HOJAS = {
   Fleteros: ['id', 'nombre', 'telefono', 'camion', 'chapa', 'capacidad', 'activo', 'notas', 'creado'],
   Viajes: ['numero', 'codigo', 'fecha', 'fletero_id', 'fletero', 'tarifa', 'litros', 'estado', 'km_cobrados',
-           'notas', 'creado_por', 'creado', 'inicio', 'fin', 'km_app', 'ult_contacto'],
+           'notas', 'creado_por', 'creado', 'inicio', 'fin', 'km_app', 'ult_contacto', 'pagado'],
   Paradas: ['numero', 'orden', 'remito', 'cliente', 'estancia', 'litros'],
   Eventos: ['numero', 'id_local', 'tipo', 'parada', 't', 'lat', 'lon', 'km', 'recibido'],
   Puntos: ['numero', 'desde', 'hasta', 'n', 'datos'],
@@ -260,6 +260,7 @@ function adEditarViaje(v) {
   if ('tarifa' in v) cambios.tarifa = num(v.tarifa);
   if ('notas' in v) cambios.notas = texto(v.notas, 300);
   if ('fecha' in v) cambios.fecha = texto(v.fecha, 10);
+  if ('pagado' in v) cambios.pagado = texto(v.pagado, 10); // fecha de pago; vacio = no pagado
   if (v.estado === 'anulado' || (v.estado === 'pendiente' && actual.estado === 'anulado')) cambios.estado = v.estado;
   if (v.fletero_id) {
     const fl = leer('Fleteros').filter(function (x) { return x.id === Number(v.fletero_id); })[0];
@@ -324,6 +325,11 @@ function planilla() {
 function hoja(nombre) {
   const ss = planilla();
   let h = ss.getSheetByName(nombre);
+  if (h && h.getLastColumn() < HOJAS[nombre].length) { // columna nueva de una version posterior
+    const antes = h.getLastColumn();
+    h.getRange(1, antes + 1, h.getMaxRows(), HOJAS[nombre].length - antes).setNumberFormat('@');
+    h.getRange(1, 1, 1, HOJAS[nombre].length).setValues([HOJAS[nombre]]).setFontWeight('bold');
+  }
   if (!h) { // hoja nueva de una version posterior: se crea sola
     h = ss.insertSheet(nombre);
     h.getRange(1, 1, 1, HOJAS[nombre].length).setValues([HOJAS[nombre]]).setFontWeight('bold');
